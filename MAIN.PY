@@ -12,7 +12,7 @@ DATA_DIR = "data"
 USERS_FILE = os.path.join(DATA_DIR, "users.json")
 USER_TABLES_DIR = os.path.join(DATA_DIR, "user_tables")
 
-# Setup directories
+
 os.makedirs(DATA_DIR, exist_ok=True)
 os.makedirs(USER_TABLES_DIR, exist_ok=True)
 
@@ -53,7 +53,7 @@ def create_shortcut():
     shortcut_path = os.path.join(desktop, "YourAppName.lnk")
     target = sys.executable
     working_dir = os.path.dirname(sys.executable)
-    icon = os.path.join(os.path.dirname(__file__), "icon.ico")  # Put your icon file here
+    icon = os.path.join(os.path.dirname(__file__), "icon.ico")  
 
     shell = Dispatch('WScript.Shell')
     shortcut = shell.CreateShortCut(shortcut_path)
@@ -73,7 +73,6 @@ def save_users(users):
         json.dump(users, f, indent=2)
 
 def hash_password(password):
-    # Simple hashing for demo (NOT secure!)
     return password[::-1]
 
 def clear_screen():
@@ -98,9 +97,9 @@ MiniDB Commands:
 class Table:
     def __init__(self, name, columns, primary_keys=None, foreign_keys=None, username=None):
         self.name = name
-        self.columns = columns  # list of dict: {name,type,length,primary}
-        self.primary_keys = primary_keys or []  # list of col names
-        self.foreign_keys = foreign_keys or []  # list of dict: {col, ref_table, ref_col}
+        self.columns = columns 
+        self.primary_keys = primary_keys or [] 
+        self.foreign_keys = foreign_keys or [] 
         self.rows = []
         self.username = username
         self.filepath = self._get_file_path()
@@ -149,7 +148,6 @@ class Table:
         return False, "Unknown type"
 
     def check_foreign_keys(self, db, row):
-        # For each foreign key, check referenced table for existence
         for fk in self.foreign_keys:
             col_idx = self.get_col_index(fk['col'])
             val = row[col_idx]
@@ -180,7 +178,6 @@ class Table:
                 return
             new_row.append(result)
 
-        # Check composite primary key uniqueness
         if self.primary_keys:
             pk_indices = [self.get_col_index(pk) for pk in self.primary_keys]
             for row in self.rows:
@@ -188,7 +185,6 @@ class Table:
                     print(f"Error: Duplicate PRIMARY KEY {[(self.primary_keys[i], new_row[pk_indices[i]]) for i in range(len(self.primary_keys))]}")
                     return
 
-        # Check foreign keys
         if not self.check_foreign_keys(db, new_row):
             return
 
@@ -270,11 +266,9 @@ class Table:
         count = 0
         for row in self.rows:
             if str(row[where_idx]) == str(where_val):
-                # Apply updates
                 temp_row = row.copy()
                 for idx, new_val in update_indices.items():
                     temp_row[idx] = new_val
-                # Check primary key uniqueness if primary keys updated
                 if self.primary_keys:
                     pk_indices = [self.get_col_index(pk) for pk in self.primary_keys]
                     for other_row in self.rows:
@@ -283,10 +277,10 @@ class Table:
                         if all(other_row[i] == temp_row[i] for i in pk_indices):
                             print(f"Error: Update breaks PRIMARY KEY uniqueness.")
                             return
-                # Check foreign keys
+                
                 if not self.check_foreign_keys(db, temp_row):
                     return
-                # Commit update
+               
                 for idx, new_val in update_indices.items():
                     row[idx] = new_val
                 count += 1
@@ -324,7 +318,7 @@ class Database:
         if table_name not in self.tables:
             print(f"Error: Table '{table_name}' does not exist.")
             return
-        # Also check if any other table has foreign key referencing this table
+       
         for t in self.tables.values():
             for fk in t.foreign_keys:
                 if fk['ref_table'] == table_name:
@@ -360,7 +354,6 @@ class Database:
             print("Error: Unsupported export format. Use .csv or .json.")
 
 def parse_create_table(command):
-    # Simple parser for CREATE TABLE with primary and foreign keys
     m = re.match(r"CREATE TABLE (\w+) *\((.+)\);", command, re.I)
     if not m:
         print("Error: Invalid CREATE TABLE syntax.")
@@ -372,7 +365,6 @@ def parse_create_table(command):
     primary_keys = []
     foreign_keys = []
 
-    # Split by commas but handle parentheses
     parts = []
     current = ''
     paren_count = 0
@@ -390,7 +382,6 @@ def parse_create_table(command):
         parts.append(current.strip())
 
     for part in parts:
-        # Check for FOREIGN KEY syntax
         fk_match = re.match(r"FOREIGN KEY *\((\w+)\) REFERENCES (\w+)\((\w+)\)", part, re.I)
         if fk_match:
             foreign_keys.append({
@@ -399,14 +390,13 @@ def parse_create_table(command):
                 'ref_col': fk_match.group(3)
             })
             continue
-        # Check for PRIMARY KEY (composite)
+
         pk_match = re.match(r"PRIMARY KEY *\((.+)\)", part, re.I)
         if pk_match:
             pkcols = [c.strip() for c in pk_match.group(1).split(',')]
             primary_keys.extend(pkcols)
             continue
-        # Otherwise it's column definition
-        # e.g. id int PRIMARY KEY or name char(20)
+        
         col_match = re.match(r"(\w+) +(int|char)(?:\((\d+)\))?(?: +PRIMARY KEY)?", part, re.I)
         if not col_match:
             print(f"Error: Invalid column definition '{part}'.")
@@ -419,7 +409,7 @@ def parse_create_table(command):
             primary_keys.append(col_name)
         cols.append({'name': col_name, 'type': col_type, 'length': length})
 
-    # Validate primary keys are in columns
+    
     for pk in primary_keys:
         if not any(c['name'] == pk for c in cols):
             print(f"Error: PRIMARY KEY column '{pk}' not defined.")
@@ -435,7 +425,6 @@ def parse_insert(command):
     table_name = m.group(1)
     vals_raw = m.group(2)
     vals = []
-    # Handle quoted strings that may contain commas
     current = ''
     in_quote = False
     for ch in vals_raw:
@@ -484,7 +473,6 @@ def parse_update(command):
     where_val = m.group(4).strip()
 
     updates = {}
-    # parse set clauses
     parts = []
     current = ''
     in_quote = False
@@ -519,7 +507,6 @@ def safe_getpass(prompt):
     try:
         return getpass.getpass(prompt)
     except (Exception, KeyboardInterrupt):
-        # fallback if getpass fails or user interrupts
         print("(Warning: Password input not hidden)")
         return input(prompt)
     
@@ -570,7 +557,6 @@ def main():
             print("Desktop shortcut created!")
         else:
             print("Desktop shortcut not created.")
-        # Create flag file so we don't ask again
         with open(FLAG_FILE, "w") as f:
             f.write("asked")
     clear_screen()
